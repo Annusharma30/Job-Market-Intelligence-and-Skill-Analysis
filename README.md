@@ -1,133 +1,120 @@
-📊 Project Overview
-India's tech hiring ecosystem lacks a centralized, data-driven intelligence layer connecting real-time skill demand signals with salary benchmarks, geographic talent distribution, and fresher employability metrics. This platform transforms raw job market data into actionable intelligence for both hiring managers and fresh graduates.
+# India Job Market Intelligence and Skill Analysis
 
-Dataset: Naukri.com India Job Market 2025-26 (Kaggle)
-Raw Records: 97,929 job postings
-Tech Records: 32,438 (after classification)
-Skill Mentions: 241,109 across 18,702 unique skills
-Companies: 6,482
-Cities: 428
+An analysis of Naukri.com postings that turns job descriptions into skill, salary, city, and fresher-opportunity signals, with a simple salary estimator and resume matcher.
 
-🔑 Top 10 Findings
-#	Finding	Key Number
-1	Python leads India's tech skill demand	15.3% of all postings
-2	Only 1 in 5 tech roles is fresher-eligible	20.21% (6,556 postings)
-3	Hyderabad & Bengaluru offer statistically equal salaries	p = 0.474
-4	Senior tech roles pay 4.2x more than junior roles	₹25 vs ₹5.9 LPA
-5	Generative AI commands highest salary premium	+150% above median
-6	Accenture is India's largest fresher employer	1,088 fresher postings
-7	Tech hiring drops 97% on weekends	157 vs 5,712 peak day
-8	Spring Boot + Microservices is India's tightest skill pair	Jaccard 0.41
-9	Skill count has no significant salary correlation	r = 0.020, p = 0.109
-10	No Indian city achieves Top-Tier FOI score	Best: Bengaluru = 56.5/100
+## Problem statement
 
-🗺️ Fresher Opportunity Index (FOI)
-The FOI is an original composite metric developed for this project that ranks Indian cities for fresh graduate tech opportunities:
+Job seekers and hiring teams need a clearer view of which skills appear in tech postings, how posted salary varies by role and city, and where entry-level openings are concentrated. This project explores those questions with cleaned job-posting data.
 
-FOI = Entry-level ratio (40%)
+## Dataset
 
-Salary competitiveness (30%)
-Market depth (20%)
-Work flexibility (10%)
-Rank	City	FOI Score	Tech Jobs	Fresher %	Median Salary
-🥇 1	Bengaluru	56.5	9,358	17%	₹13.2 LPA
-🥇 1	Hyderabad	56.5	5,502	14%	₹13.5 LPA
-🥉 3	Mohali	49.6	122	47%	₹6.5 LPA
-4	Gurugram	49.5	1,319	24%	₹10.5 LPA
-5	Thane	48.5	148	44%	₹6.6 LPA
+The source is the Naukri.com India Job Market 2025–26 dataset. The repository includes the processed tech-only file `data/processed/tech_jobs_cleaned.csv`. It contains **32,438 technology postings** from a source dataset of 97,929 postings. The cleaning notebooks and `docs/data_dictionary.md` describe the fields. Posted salary is disclosed for only a subset and represents a posted range, not verified pay.
 
-🛠️ Tech Stack
-Layer	Tools Used
-Data Collection	Kaggle (Naukri.com scrape)
-Data Cleaning	Python, Pandas, NumPy, Regex
-Exploratory Analysis	Pandas, Matplotlib, Seaborn, Plotly
-Statistical Analysis	SciPy (Mann-Whitney U, Pearson, Spearman)
-Advanced Analytics	Jaccard Similarity, Composite Scoring
-Visualization	Matplotlib (25 charts), Power BI (4-page dashboard)
-Documentation	Markdown, Jupyter Notebooks
-Version Control	Git, GitHub
+## Key findings
 
-📁 Project Structure
-india-tech-talent-intelligence-2026/ │ ├── 📁 data/ │ ├── raw/ ← Original dataset (not tracked) │ ├── processed/ ← Cleaned CSVs │ └── external/ ← Reference data │ ├── 📁 notebooks/ │ ├── 01_data_understanding.ipynb │ ├── 02_data_cleaning.ipynb │ ├── 03_exploratory_analysis.ipynb │ ├── 04_statistical_analysis.ipynb │ └── 05_advanced_analytics.ipynb │ ├── 📁 outputs/ │ ├── charts/ ← 25 analysis charts (PNG) │ ├── tables/ ← Key result tables (CSV) │ └── reports/ ← Executive insights (MD) │ ├── 📁 powerbi/ ← Dashboard (.pbix + screenshots) ├── 📁 scripts/ ← Reusable Python functions ├── 📁 sql/ ← SQL analysis queries └── 📁 docs/ ← Methodology & data dictionary
+These are the original analysis findings; interpretation depends on the underlying scrape and filtering choices.
 
-📊 Key Charts
-## Top 25 In-Demand Skills
+| # | Finding | Reported result | Caveat |
+|---|---|---|---|
+| 1 | Python leads technology skill demand | 15.3% of postings | Based on the project's skill extraction and tech-posting subset. |
+| 2 | About one in five tech roles is fresher-eligible | 20.21% (6,556 postings) | Eligibility is derived from the listed minimum experience. |
+| 3 | Hyderabad and Bengaluru salaries were statistically similar | Mann–Whitney p = 0.474 | A non-significant test does not prove equal salary distributions. |
+| 4 | Senior tech roles pay more than junior roles | ₹25 vs ₹5.9 LPA; 4.2× | Group definitions and disclosed-salary selection affect this comparison. |
+| 5 | Generative AI has the highest reported skill salary premium | +150% above median | Small sample; not a causal estimate. |
+| 6 | Accenture is the largest fresher employer in the sample | 1,088 fresher postings | Counts reflect this dataset and scrape period. |
+| 7 | Weekend posting counts are far lower | 157 vs 5,712 on the peak day | Likely reflects scraping dates and coverage, not a reliable weekly hiring pattern. |
+| 8 | Spring Boot + Microservices is the strongest reported skill pair | Jaccard 0.41 | Co-occurrence does not establish a required bundle. |
+| 9 | Skill count had no significant salary correlation | r = 0.020, p = 0.109 | Correlation does not imply no relationship in every role or subgroup. |
+| 10 | No city reached the analysis' top-tier FOI score | Bengaluru highest at 56.5/100 | FOI weights are analyst-selected; small city samples are less stable. |
 
-[![Top 25 In-Demand Skills](./outputs/charts/A1_top_skills.png)](./outputs/charts/A1_top_skills.png)
+## Fresher Opportunity Index
 
-[View full-size chart](./outputs/charts/A1_top_skills.png)
+The existing FOI combines the fresher ratio (40%), salary competitiveness (30%), market depth (20%), and work flexibility (10%). The `outputs/tables/city_foi_scores.csv` file contains the city scores. The weights are chosen priorities, not an objective or learned score.
 
+## Salary model
 
-### Fresher Opportunity Index by City
+The model predicts annual LPA from role, experience, city, work mode, and the 30 most common recognized skills. It compares a role-median baseline, Ridge regression, and a small tuned Random Forest. Metrics are generated on a fixed held-out split and saved to `outputs/tables/salary_model_metrics.csv`; if absent, **to be filled after running**. Feature permutation importance is saved to `outputs/charts/H1_salary_feature_importance.png`.
 
-[![Fresher Opportunity Index by City](outputs/charts/C3_fresher_opportunity_index.png)](outputs/charts/C3_fresher_opportunity_index.png)
+This model learns from disclosed posted salary ranges, not actual employee pay. Disclosed postings may not represent all jobs.
 
-[View Full-Size Chart](outputs/charts/C3_fresher_opportunity_index.png)
+Latest run on the fixed test split (LPA for MAE/RMSE):
 
+| Model | MAE | RMSE | R² |
+|---|---:|---:|---:|
+| Role median baseline | 6.279 | 9.313 | 0.080 |
+| Ridge regression | 4.368 | 7.158 | 0.457 |
+| Random forest | 3.825 | 6.370 | 0.570 |
 
-### Salary Growth by Experience
+The full-precision computed values are in `outputs/tables/salary_model_metrics.csv`.
 
-[![Salary Growth by Experience](outputs/charts/F3_experience_salary_regression.png)](outputs/charts/F3_experience_salary_regression.png)
+## Resume matcher
 
-[View Full-Size Chart](outputs/charts/F3_experience_salary_regression.png)
+The matcher combines TF-IDF cosine similarity (0.6) and skill Jaccard overlap (0.4), then shows up to ten postings and skills missing from the resume that appear in at least 30% of the matches. These weights are transparent design choices, not learned preferences.
 
+## Streamlit app
 
+Run `streamlit run app/app.py` for Market Explorer, City Ranking, Salary Predictor, and Resume Matcher pages. Live app: **[add deployed app link]**. Dashboard screenshots: **[add screenshots here]**.
 
-### Career Path Map
+## How to run
 
-[![Career Path Map](outputs/charts/G2_career_path_map.png)](outputs/charts/G2_career_path_map.png)
+Install the pinned libraries:
 
-[View Full-Size Chart](outputs/charts/G2_career_path_map.png)
+```bash
+python -m pip install -r requirements.txt
+```
 
+The cleaned tech data is included, so model training can run directly:
 
-Dataset Setup
-[Download Dataset from Kaggle](https://www.kaggle.com/datasets/shivamshrivastava21/indian-job-market-dataset-2025-2026)
-Place india_job_market_2025.csv in data/raw/
+```bash
+python -m scripts.salary_model
+```
 
-Run Notebooks in Order
-# Open Jupyter
-jupyter notebook
+Run the notebooks in order with Jupyter if you want to reproduce upstream cleaning and analyses. Their raw input is expected at `data/raw/indian-job-market-dataset-2025.csv`.
 
-# Run in this sequence:
-# 01_data_understanding.ipynb
-# 02_data_cleaning.ipynb
-# 03_exploratory_analysis.ipynb
-# 04_statistical_analysis.ipynb
-# 05_advanced_analytics.ipynb
+Launch the app and run the small tests:
 
-📋 Business Questions Answered
-This project answers 30 business questions across 5 domains:
+```bash
+streamlit run app/app.py
+pytest -q
+```
 
-Skill Intelligence: Which skills are most demanded? Which skills co-occur most frequently? What is the minimum viable fresher skill set?
+The skill validation CSV is a blank hand-labeling template. Fill its `my_labels` column with comma-separated canonical skill names, then run:
 
-Salary Intelligence: Which roles pay the most? Which cities offer the highest salaries? Which skills command salary premiums?
+```bash
+python -m scripts.evaluate_skills
+```
 
-Location Intelligence: Which cities have the most tech jobs? Which cities are best for freshers? What is the work mode split?
+## Project structure
 
-Role Intelligence: Which roles are growing fastest? Which are most accessible to freshers? What is the career path salary curve?
+```text
+app/                 Streamlit application
+data/external/       Fictional resumes and skill-label template
+data/processed/      Cleaned datasets and analysis exports
+data/raw/            Local source CSV (ignored by Git)
+docs/                Decisions, methodology, interview notes, dictionary
+models/              Trained salary model artifact (generated)
+notebooks/           Original five analysis notebooks (unchanged)
+outputs/charts/      Existing charts and model feature importance
+outputs/reports/     Existing analysis reports
+outputs/tables/      Existing FOI and generated model/validation metrics
+powerbi/             Power BI dashboard
+scripts/             Shared loader, skills, salary, and matcher code
+tests/               Fast tests for the shared functions
+```
 
-Company Intelligence: Who are the top hirers? Which companies hire the most freshers? How does company rating relate to salary?
+## Limitations
 
-📌 Data Cleaning Highlights
-Removed 571 rows with systemic scraping failures
-Resolved 247 full duplicate records
-Built keyword-based tech role classifier (v3, ~90% precision)
-Extracted primary_city from 10,066 unique location strings
-Normalized 18,702 raw skill variants into canonical forms
-Identified and corrected 87 monthly-to-annual salary anomalies
-Final dataset: 32,438 tech postings, 0.84% removal rate
+- This is a scraped snapshot, not a complete or continuously updated labor-market census.
+- Salary is disclosed selectively and is a posted range, not a verified offer or actual pay.
+- Skill extraction uses a finite dictionary and can miss synonyms, context, and unfamiliar tools.
+- The tech classifier and FOI inherit the original analysis' rules and assumptions.
+- TF-IDF measures word overlap and does not assess candidate quality or equivalent experience.
+- The salary model needs later-period or external data validation before it is used for decisions.
 
-🔮 Future Enhancements
- Real-time data pipeline using Naukri API
- NLP-based skill extraction from job descriptions
- Salary prediction ML model (Random Forest)
- Interactive web dashboard (Streamlit)
- Time-series trend analysis with monthly scrapes
- Resume-to-job-match scoring system
+## Future work
 
- 👤 About
-Annu Sharma — Bsc. Data Science, Asansol Engineering College
-Seeking roles in Data Analytics, Business Analysis, and AI
+Hand-label a skill validation sample, validate the role classifier, test against later postings, review FOI weights with users, and improve skill aliases based on real errors.
 
+## Author
 
-
+Annu Sharma — BSc Data Science, Asansol Engineering College. Interested in data analytics, business analysis, and AI.
