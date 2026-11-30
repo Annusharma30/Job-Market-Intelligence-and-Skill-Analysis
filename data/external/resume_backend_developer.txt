@@ -1,0 +1,3 @@
+Fictional sample resume for matcher testing.
+
+Backend developer with three years of project experience building REST APIs with Java, Spring Boot, and PostgreSQL. Used Docker, Git, Linux, and microservices. Implemented authentication, database integrations, and automated unit tests. Familiar with AWS deployment and Agile team workflows. Seeking a backend engineering role.

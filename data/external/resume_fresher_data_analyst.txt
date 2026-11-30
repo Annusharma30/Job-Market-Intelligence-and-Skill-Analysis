@@ -1,0 +1,3 @@
+Fictional sample resume for matcher testing.
+
+Recent BSc graduate seeking an entry-level Data Analyst role. Used Python, pandas, SQL, Excel, and Power BI in academic projects. Cleaned datasets, wrote queries, prepared reports, and built basic dashboards. Familiar with statistics, data visualization, and communicating findings. Looking for a fresher opportunity in Bengaluru or Hyderabad.
