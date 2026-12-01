@@ -55,9 +55,9 @@ The app includes Home, Market Explorer, City Ranking, Salary Predictor, Resume M
 
 The UI uses a shared indigo and teal theme, responsive cards, and interactive Plotly charts. CSS-only motion respects reduced-motion preferences; these presentation changes do not alter the data, model, or metrics.
 
-- Live app: <!-- TODO: add live app link -->
-- Dashboard screenshots: <!-- TODO: add dashboard screenshots -->
-- App screenshots: <!-- TODO: add app screenshots -->
+- Live app Link: <!-- https://job-market-intelligence-and-skill-analysis-4qtlgy4udka8eaoupfc.streamlit.app/
+- Dashboard screenshots: <!-- ![alt text](image-3.png) ![alt text](image-4.png)  ![alt text](image-5.png)
+- App screenshots: <!-- ![alt text](image-1.png) add app screenshots --> ![alt text](image-2.png)
 
 ## Run locally on Windows
 
