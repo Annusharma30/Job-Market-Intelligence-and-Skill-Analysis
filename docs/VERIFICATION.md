@@ -31,7 +31,7 @@ One earlier statement did not match what the field records: `jobUploaded` contai
 | App file | Size | Result |
 |---|---:|---|
 | `data/processed/tech_jobs_cleaned.csv` | 35.99 MiB | Tracked; below 50 MiB |
-| `models/salary_model.joblib` | 28.08 MiB | Generated locally; below 50 MiB; ignored by Git and rebuilt by the app when absent |
+| `models/salary_model.joblib` | 28.08 MiB | Tracked pre-trained model; below 50 MiB; loaded lazily on Salary Predictor |
 | `outputs/tables/city_foi_scores.csv` | 0.0033 MiB | Tracked |
 | `outputs/tables/salary_model_metrics.csv` | 0.0002 MiB | Tracked |
 
@@ -46,10 +46,12 @@ All tracked files larger than 10 MiB at the time of the scan:
 
 ## App, test, and repository checks
 
-- Deleted the ignored model and ran `python -m scripts.salary_model`; it rebuilt the model, wrote the metrics, and generated the refreshed importance chart.
+- Ran `python -m scripts.salary_model`; it generated the tracked pre-trained model and wrote the metrics. The resulting model file is below 50 MiB.
 - Preserved the existing `H1_salary_feature_importance.png`; the refreshed model importance chart is written as `H2_salary_feature_importance.png`.
-- Deleted the model again and ran the app through Streamlit's `AppTest`; the first-run training path completed with no app exceptions. Afterward, all six pages also ran through `AppTest` with no exceptions.
+- Opened every page in a fresh Streamlit `AppTest`; all pages completed without exceptions. Model loading occurred only after selecting Salary Predictor. With the model temporarily moved aside, the Salary Predictor's lightweight fallback trained successfully and returned no app exceptions; the tracked file was restored afterward.
 - Started the Streamlit server and checked `/_stcore/health`; it returned `ok`.
+- In the local AppTest process, startup/Home used about 136 MiB working set with a 186 MiB process peak. Salary Predictor used about 308 MiB with a 323 MiB peak after loading the model. Resume Matcher used about 339 MiB with a 367 MiB peak after building its cached sparse index; first index build took about 16 seconds.
+- DataFrame memory was 60.30 MiB when reading the full CSV. Reading only the app's 11 required columns used 45.93 MiB before categorical conversion and 39.31 MiB after conversion.
 - `pytest` passed locally. The GitHub Actions workflow is configured for pushes and pull requests with Python 3.11; that hosted workflow cannot run until the commit is pushed.
 - Pinned requirements installed successfully in the local Python 3.13 environment. The local machine does not have Python 3.11 installed, so the workflow is the Python 3.11 verification.
 - No Windows absolute paths were found in app, scripts, docs, README, or requirements.

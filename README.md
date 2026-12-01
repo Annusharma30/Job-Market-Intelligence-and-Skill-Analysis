@@ -51,7 +51,7 @@ The matcher combines TF-IDF cosine similarity and skill Jaccard overlap with wei
 
 ## Streamlit app
 
-The app includes Home, Market Explorer, City Ranking, Salary Predictor, Resume Matcher, and About pages. It reads the tracked processed CSV. If the model artifact is absent or unreadable, the app trains and caches it on first load from that CSV.
+The app includes Home, Market Explorer, City Ranking, Salary Predictor, Resume Matcher, and About pages. It reads only the columns it needs from the tracked processed CSV. The pre-trained model is tracked and loaded only when Salary Predictor opens; if the file is missing or unreadable, that page tries a small Random Forest fallback without grid search. The TF-IDF index is built and cached only when Resume Matcher opens.
 
 - Live app: <!-- TODO: add live app link -->
 - Dashboard screenshots: <!-- TODO: add dashboard screenshots -->
@@ -70,7 +70,7 @@ streamlit run app/app.py
 python -m pytest -q
 ```
 
-The app can train the model automatically when it is missing; the explicit training command lets you generate and inspect the metrics and model before opening the app.
+The pre-trained model is included. The explicit training command regenerates it and writes updated evaluation files.
 
 To fill the manual skill-extraction validation template, enter canonical skill labels in `data/external/skill_validation_template.csv`, then run:
 
@@ -86,7 +86,7 @@ Create a Streamlit app with:
 - Branch: `main`
 - Main file path: `app/app.py`
 
-The processed CSV is tracked, pinned requirements are included, and the salary model is built automatically if no artifact exists.
+The processed CSV and pre-trained model are tracked, and pinned requirements are included. The model loads lazily on the Salary Predictor page.
 
 ## Project structure
 
@@ -98,7 +98,7 @@ data/external/       Fictional resumes and skill-label template
 data/processed/      Cleaned datasets and analysis exports
 data/raw/            Local source data; ignored by Git
 docs/                Decisions, verification, interview notes, data dictionary
-models/              Salary model artifact generated at runtime
+models/              Tracked pre-trained salary model
 notebooks/           Original analysis notebooks
 outputs/charts/      Existing charts and generated model importance chart
 outputs/reports/     Existing analysis reports
