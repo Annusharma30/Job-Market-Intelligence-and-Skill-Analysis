@@ -7,6 +7,7 @@ SKILL_ALIASES = {
     "NumPy": ["numpy"], "R": [r"R programming", r"\bR\b"],
     "Excel": ["excel", "microsoft excel"], "Power BI": ["power bi"],
     "Tableau": ["tableau"], "Statistics": ["statistics", "statistical analysis"],
+    "Generative AI": ["generative ai", "gen ai"],
     "Machine Learning": ["machine learning", r"\bml\b"],
     "Deep Learning": ["deep learning"], "NLP": ["natural language processing", r"\bnlp\b"],
     "TensorFlow": ["tensorflow"], "PyTorch": ["pytorch"], "Scikit-learn": ["scikit-learn", "sklearn"],

@@ -64,18 +64,21 @@ def train_salary_model(jobs=None, output_dir=None):
     jobs, target = jobs.loc[valid].copy(), target.loc[valid]
     if len(jobs) < 20:
         raise ValueError("At least 20 disclosed salary rows are required to train the model.")
+    # Split before learning skill rankings or rare-city thresholds to avoid test leakage.
+    train_jobs, test_jobs, y_train, y_test = train_test_split(jobs, target, test_size=0.2, random_state=RANDOM_STATE)
     skill_counts = {}
-    for value, desc in zip(jobs.get("skills_list", pd.Series("", index=jobs.index)), jobs.get("jobDescription", pd.Series("", index=jobs.index))):
+    for value, desc in zip(train_jobs.get("skills_list", pd.Series("", index=train_jobs.index)), train_jobs.get("jobDescription", pd.Series("", index=train_jobs.index))):
         for skill in set(extract_skills(" ".join(map(str, _parse_list(value))) + " " + str(desc))):
             skill_counts[skill] = skill_counts.get(skill, 0) + 1
     top_skills = [name for name, _ in sorted(skill_counts.items(), key=lambda item: (-item[1], item[0]))[:TOP_SKILL_COUNT]]
-    features = _feature_frame(jobs, top_skills)
-    city_counts = features["primary_city"].value_counts(normalize=True)
-    # Group cities below one percent of disclosed salary rows to limit rare levels.
-    features.loc[features["primary_city"].map(city_counts).fillna(0) < 0.01, "primary_city"] = "Other"
-    x_train, x_test, y_train, y_test = train_test_split(features, target, test_size=0.2, random_state=RANDOM_STATE)
-    # Log salary only when strong right skew is measured (skewness greater than 1.5).
-    use_log = bool(target.skew() > 1.5)
+    x_train = _feature_frame(train_jobs, top_skills)
+    x_test = _feature_frame(test_jobs, top_skills)
+    city_counts = x_train["primary_city"].value_counts(normalize=True)
+    # Fit the grouping rule on training cities, then reuse it for test cities.
+    x_train.loc[x_train["primary_city"].map(city_counts).fillna(0) < 0.01, "primary_city"] = "Other"
+    x_test.loc[x_test["primary_city"].map(city_counts).fillna(0) < 0.01, "primary_city"] = "Other"
+    # Log salary only when training-target skew is strong (skewness greater than 1.5).
+    use_log = bool(y_train.skew() > 1.5)
     y_fit = np.log1p(y_train) if use_log else y_train
     categorical = ["role_category", "primary_city", "work_mode"]
     numeric = ["experience_years"] + ["skill__" + skill for skill in top_skills]
@@ -86,15 +89,34 @@ def train_salary_model(jobs=None, output_dir=None):
     search.fit(x_train, y_fit)
     forest = search.best_estimator_
     role_medians = y_train.groupby(x_train["role_category"]).median()
-    predictions = {"Role median baseline": x_test["role_category"].map(role_medians).fillna(float(y_train.median())).to_numpy()}
+    predictions = {
+        "Role median baseline": {
+            "train": x_train["role_category"].map(role_medians).fillna(float(y_train.median())).to_numpy(),
+            "test": x_test["role_category"].map(role_medians).fillna(float(y_train.median())).to_numpy(),
+        }
+    }
     for name, model in (("Ridge regression", ridge), ("Random forest", forest)):
-        pred = model.predict(x_test)
-        predictions[name] = np.expm1(pred).clip(min=0) if use_log else np.maximum(pred, 0)
-    metrics = pd.DataFrame([{"model": name, **_metrics(y_test, pred)} for name, pred in predictions.items()])
+        train_pred, test_pred = model.predict(x_train), model.predict(x_test)
+        if use_log:
+            train_pred, test_pred = np.expm1(train_pred).clip(min=0), np.expm1(test_pred).clip(min=0)
+        else:
+            train_pred, test_pred = np.maximum(train_pred, 0), np.maximum(test_pred, 0)
+        predictions[name] = {"train": train_pred, "test": test_pred}
+    metrics = pd.DataFrame([{"model": name, **_metrics(y_test, values["test"])} for name, values in predictions.items()])
+    diagnostics = pd.DataFrame([
+        {
+            "model": name,
+            **{f"train_{metric}": value for metric, value in _metrics(y_train, values["train"]).items()},
+            **{f"test_{metric}": value for metric, value in _metrics(y_test, values["test"]).items()},
+            "train_test_R2_gap": _metrics(y_train, values["train"])["R2"] - _metrics(y_test, values["test"])["R2"],
+        }
+        for name, values in predictions.items()
+    ])
     tables = output_dir / "outputs" / "tables"; charts = output_dir / "outputs" / "charts"; models = output_dir / "models"
     for folder in (tables, charts, models):
         folder.mkdir(parents=True, exist_ok=True)
     metrics.to_csv(tables / "salary_model_metrics.csv", index=False)
+    diagnostics.to_csv(tables / "salary_model_diagnostics.csv", index=False)
     importance = permutation_importance(forest, x_test, np.log1p(y_test) if use_log else y_test, n_repeats=5, random_state=RANDOM_STATE, scoring="neg_mean_absolute_error", n_jobs=-1)
     imp = pd.Series(importance.importances_mean, index=x_test.columns).sort_values(ascending=False).head(20)
     fig, ax = plt.subplots(figsize=(9, 7)); imp.sort_values().plot.barh(ax=ax); ax.set_xlabel("Mean change in negative MAE"); ax.set_title("Salary model permutation importance"); fig.tight_layout(); fig.savefig(charts / "H1_salary_feature_importance.png", dpi=160); plt.close(fig)
