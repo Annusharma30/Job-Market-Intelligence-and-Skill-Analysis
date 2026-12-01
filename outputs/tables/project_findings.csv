@@ -1,0 +1,14 @@
+finding,primary_metric,primary_value,primary_unit,secondary_metric,secondary_value,secondary_unit,method_note
+Source postings,raw_postings,97929,postings,tech_postings,32438,postings,Raw count is read from the tracked cleaning summary; tech count is counted in the processed tech CSV.
+Unique skill labels,unique_skills,18702,labels,,,,Distinct labels in the existing exploded skills table.
+Cities and companies,cities,428,cities,companies,6482,companies,
+Top skill demand,Python_postings,4959,postings,penetration_pct,15.287625624267834,percent,Counts unique posting IDs in the exploded skills table.
+Fresher eligibility,fresher_postings,6556,postings,fresher_share_pct,20.210863801714037,percent,Uses the cleaned fresher_eligible column.
+Hyderabad and Bengaluru salaries,hyderabad_median_lpa,13.5,LPA,bengaluru_median_lpa_and_p,13.25; 0.4745,LPA; p-value,Two-sided Mann-Whitney U test on positive disclosed salary_lpa values.
+Role salary comparison,lead_architect_median_lpa,25.0,LPA,software_engineer_median_lpa_and_ratio,5.875; 4.26,LPA; ratio,Compares the median disclosed salary in the existing role categories.
+Generative AI salary premium,generative_ai_median_lpa,22.5,LPA,market_median_lpa_and_premium_pct,9.00; 150.0,LPA; percent,Unadjusted medians; 60 postings with this skill have disclosed positive salary.
+Largest fresher employer,company,Accenture,name,fresher_postings,1088,postings,Counts unique postings flagged fresher_eligible.
+Posting age-bucket variation,5 Days Ago_postings,157,postings,4 Days Ago_postings,5712,postings,"jobUploaded is relative posting age, not a calendar day; this cannot support a weekend claim."
+Strongest top-skill pair,skill_pair,Microservices + Spring Boot,pair,jaccard,0.40534096328087743,score,"Jaccard comparison within the 15 most frequent skills, matching the notebook method."
+Skill count and salary correlation,pearson_r,0.020086661022513143,correlation,p_value,0.10876600096445033,p-value,"Pearson correlation on postings with positive disclosed salary, using skill-row count as in notebook 04."
+Fresher Opportunity Index,leading_city,Bengaluru,name,leader_score_and_cities_at_top_tier,56.5; 0,score / city count,Top-tier threshold is 70; scores and weights are from the saved FOI table.
