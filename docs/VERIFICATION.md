@@ -46,8 +46,9 @@ All tracked files larger than 10 MiB at the time of the scan:
 
 ## App, test, and repository checks
 
-- Deleted the ignored model and ran `python -m scripts.salary_model`; it rebuilt the model and wrote the metrics and importance chart.
-- Deleted the model again and ran the app through Streamlit's `AppTest`; the first-run training path completed with no app exceptions.
+- Deleted the ignored model and ran `python -m scripts.salary_model`; it rebuilt the model, wrote the metrics, and generated the refreshed importance chart.
+- Preserved the existing `H1_salary_feature_importance.png`; the refreshed model importance chart is written as `H2_salary_feature_importance.png`.
+- Deleted the model again and ran the app through Streamlit's `AppTest`; the first-run training path completed with no app exceptions. Afterward, all six pages also ran through `AppTest` with no exceptions.
 - Started the Streamlit server and checked `/_stcore/health`; it returned `ok`.
 - `pytest` passed locally. The GitHub Actions workflow is configured for pushes and pull requests with Python 3.11; that hosted workflow cannot run until the commit is pushed.
 - Pinned requirements installed successfully in the local Python 3.13 environment. The local machine does not have Python 3.11 installed, so the workflow is the Python 3.11 verification.

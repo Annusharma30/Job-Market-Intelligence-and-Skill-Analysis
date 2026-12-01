@@ -35,7 +35,7 @@ The existing FOI combines fresher ratio (40%), salary competitiveness (30%), mar
 
 ## Salary model
 
-The model predicts annual salary in LPA from role, experience, city, work mode, and indicators for the 30 most frequent recognized skills. It compares a role-median baseline, Ridge regression, and a small tuned Random Forest. Feature selection and rare-city grouping are learned from the training split only. The test metrics are saved in [`salary_model_metrics.csv`](outputs/tables/salary_model_metrics.csv); train/test scores and their gap are in [`salary_model_diagnostics.csv`](outputs/tables/salary_model_diagnostics.csv). Feature permutation importance is in `outputs/charts/H1_salary_feature_importance.png`.
+The model predicts annual salary in LPA from role, experience, city, work mode, and indicators for the 30 most frequent recognized skills. It compares a role-median baseline, Ridge regression, and a small tuned Random Forest. Feature selection and rare-city grouping are learned from the training split only. The test metrics are saved in [`salary_model_metrics.csv`](outputs/tables/salary_model_metrics.csv); train/test scores and their gap are in [`salary_model_diagnostics.csv`](outputs/tables/salary_model_diagnostics.csv). The updated model's feature permutation importance is in `outputs/charts/H2_salary_feature_importance.png`; the previous chart remains unchanged.
 
 | Model | Test MAE (LPA) | Test RMSE (LPA) | Test R² |
 |---|---:|---:|---:|

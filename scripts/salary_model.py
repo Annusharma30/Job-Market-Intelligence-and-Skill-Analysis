@@ -119,7 +119,7 @@ def train_salary_model(jobs=None, output_dir=None):
     diagnostics.to_csv(tables / "salary_model_diagnostics.csv", index=False)
     importance = permutation_importance(forest, x_test, np.log1p(y_test) if use_log else y_test, n_repeats=5, random_state=RANDOM_STATE, scoring="neg_mean_absolute_error", n_jobs=-1)
     imp = pd.Series(importance.importances_mean, index=x_test.columns).sort_values(ascending=False).head(20)
-    fig, ax = plt.subplots(figsize=(9, 7)); imp.sort_values().plot.barh(ax=ax); ax.set_xlabel("Mean change in negative MAE"); ax.set_title("Salary model permutation importance"); fig.tight_layout(); fig.savefig(charts / "H1_salary_feature_importance.png", dpi=160); plt.close(fig)
+    fig, ax = plt.subplots(figsize=(9, 7)); imp.sort_values().plot.barh(ax=ax); ax.set_xlabel("Mean change in negative MAE"); ax.set_title("Salary model permutation importance"); fig.tight_layout(); fig.savefig(charts / "H2_salary_feature_importance.png", dpi=160); plt.close(fig)
     # Save the fitted preprocessing and estimator as one reusable bundle.
     joblib.dump({"model": forest, "top_skills": top_skills, "use_log": use_log, "city_threshold": 0.01, "city_counts": city_counts.to_dict()}, models / "salary_model.joblib")
     return metrics
