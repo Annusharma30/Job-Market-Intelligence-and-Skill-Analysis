@@ -38,7 +38,7 @@ def _feature_frame(jobs, top_skills=None):
     """Build model features from role, experience, city, mode, and skills."""
     frame = pd.DataFrame(index=jobs.index)
     for col in ("role_category", "primary_city", "work_mode"):
-        frame[col] = jobs[col].fillna("Unknown").astype(str) if col in jobs else "Unknown"
+        frame[col] = jobs[col].astype("object").fillna("Unknown").astype(str) if col in jobs else "Unknown"
     low = pd.to_numeric(jobs.get("minimumExperience", pd.Series(np.nan, index=jobs.index)), errors="coerce")
     high = pd.to_numeric(jobs.get("maximumExperience", pd.Series(np.nan, index=jobs.index)), errors="coerce")
     frame["experience_years"] = pd.concat([low, high], axis=1).mean(axis=1).fillna(0)
@@ -53,6 +53,46 @@ def _feature_frame(jobs, top_skills=None):
 def _metrics(y_true, y_pred):
     """Calculate MAE, RMSE, and R2 for predictions."""
     return {"MAE": mean_absolute_error(y_true, y_pred), "RMSE": float(np.sqrt(mean_squared_error(y_true, y_pred))), "R2": r2_score(y_true, y_pred)}
+
+
+def train_lightweight_salary_model(jobs):
+    """Fit a small fallback forest without grid search when the saved model fails."""
+    target = pd.to_numeric(jobs["salary_lpa"], errors="coerce")
+    valid = target.notna() & (target > 0)
+    training_jobs, target = jobs.loc[valid].copy(), target.loc[valid]
+    if len(training_jobs) < 20:
+        raise ValueError("At least 20 disclosed salary rows are required for the fallback model.")
+    skill_counts = {}
+    skill_values = training_jobs.get("skills_list", pd.Series("", index=training_jobs.index))
+    descriptions = training_jobs.get("jobDescription", pd.Series("", index=training_jobs.index))
+    for value, description in zip(skill_values, descriptions):
+        for skill in set(extract_skills(" ".join(map(str, _parse_list(value))) + " " + str(description))):
+            skill_counts[skill] = skill_counts.get(skill, 0) + 1
+    top_skills = [name for name, _ in sorted(skill_counts.items(), key=lambda item: (-item[1], item[0]))[:TOP_SKILL_COUNT]]
+    features = _feature_frame(training_jobs, top_skills)
+    city_counts = features["primary_city"].value_counts(normalize=True)
+    features.loc[features["primary_city"].map(city_counts).fillna(0) < 0.01, "primary_city"] = "Other"
+    use_log = bool(target.skew() > 1.5)
+    target_fit = np.log1p(target) if use_log else target
+    categorical = ["role_category", "primary_city", "work_mode"]
+    numeric = ["experience_years"] + ["skill__" + skill for skill in top_skills]
+    preprocessing = ColumnTransformer([
+        ("categories", OneHotEncoder(handle_unknown="ignore"), categorical),
+        ("numbers", StandardScaler(), numeric),
+    ])
+    # Skip cross-validation here because this path is only for a time-limited app fallback.
+    model = Pipeline([
+        ("features", preprocessing),
+        ("regressor", RandomForestRegressor(n_estimators=100, max_depth=18, min_samples_leaf=2, n_jobs=1, random_state=RANDOM_STATE)),
+    ])
+    model.fit(features, target_fit)
+    return {
+        "model": model,
+        "top_skills": top_skills,
+        "use_log": use_log,
+        "city_threshold": 0.01,
+        "city_counts": city_counts.to_dict(),
+    }
 
 
 def train_salary_model(jobs=None, output_dir=None):

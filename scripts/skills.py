@@ -28,12 +28,17 @@ SKILL_ALIASES = {
     "Agile": ["agile"], "Communication": ["communication skills"],
 }
 
+SKILL_PATTERNS = {
+    skill: [re.compile(r"(?<!\w)" + alias + r"(?!\w)", flags=re.IGNORECASE) for alias in aliases]
+    for skill, aliases in SKILL_ALIASES.items()
+}
+
 
 def extract_skills(text):
     """Return each canonical skill whose alias appears in the text."""
-    content = str(text or "").lower()
+    content = str(text or "")
     found = []
-    for skill, aliases in SKILL_ALIASES.items():
-        if any(re.search(r"(?<!\w)" + alias + r"(?!\w)", content, flags=re.IGNORECASE) for alias in aliases):
+    for skill, patterns in SKILL_PATTERNS.items():
+        if any(pattern.search(content) for pattern in patterns):
             found.append(skill)
     return found

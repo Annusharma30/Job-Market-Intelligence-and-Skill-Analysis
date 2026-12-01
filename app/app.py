@@ -4,22 +4,31 @@ import ast
 import sys
 from pathlib import Path
 
-import joblib
 import pandas as pd
 import streamlit as st
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(PROJECT_ROOT))
-from scripts.data_loader import load_jobs
-from scripts.matcher import match_jobs
-from scripts.salary_model import predict_salary, train_salary_model
+from scripts.data_loader import APP_COLUMNS, load_jobs
 from scripts.skills import extract_skills
 
 
 @st.cache_data
 def get_jobs():
-    """Load the processed postings once per app session."""
-    return load_jobs()
+    """Load only app columns and compact repeated labels into categories."""
+    jobs = load_jobs(usecols=APP_COLUMNS)
+    memory_before = int(jobs.memory_usage(deep=True).sum())
+    for column in ("companyName", "role_category", "primary_city", "work_mode"):
+        if column in jobs:
+            jobs[column] = jobs[column].astype("category")
+    memory_after = int(jobs.memory_usage(deep=True).sum())
+    print(
+        f"[app] data loaded rows={len(jobs):,} "
+        f"memory_before={memory_before / 1024**2:.2f} MB "
+        f"memory_after={memory_after / 1024**2:.2f} MB",
+        flush=True,
+    )
+    return jobs
 
 
 def _skill_values(value):
@@ -48,23 +57,42 @@ def _headline_metrics(jobs):
     }
 
 
-def _load_salary_model():
-    """Load a saved salary model or train it from the processed CSV."""
+@st.cache_resource
+def get_salary_model(_jobs):
+    """Load the saved salary model or fit a small fallback only when needed."""
+    import joblib
+
     model_path = PROJECT_ROOT / "models" / "salary_model.joblib"
-    if model_path.exists():
+    try:
+        model = joblib.load(model_path)
+        file_size = model_path.stat().st_size
+        print(f"[app] salary model loaded size={file_size / 1024**2:.2f} MB", flush=True)
+        return model
+    except Exception as load_error:
+        print(f"[app] saved salary model unavailable ({type(load_error).__name__}); trying lightweight fallback", flush=True)
         try:
-            return joblib.load(model_path)
-        except Exception:
-            # A stale or incomplete artifact can be rebuilt from the tracked CSV.
-            pass
-    train_salary_model(output_dir=PROJECT_ROOT)
-    return joblib.load(model_path)
+            from scripts.salary_model import train_lightweight_salary_model
+
+            model = train_lightweight_salary_model(_jobs)
+            print("[app] lightweight salary fallback trained", flush=True)
+            return model
+        except Exception as fallback_error:
+            raise RuntimeError(
+                "The saved salary model could not be loaded and the lightweight fallback failed. "
+                f"Saved model: {load_error}; fallback: {fallback_error}"
+            ) from fallback_error
 
 
 @st.cache_resource
-def get_salary_model():
-    """Cache one loaded or freshly trained salary pipeline per app process."""
-    return _load_salary_model()
+def get_matcher_index(_jobs):
+    """Build and cache the capped TF-IDF index when the matcher page opens."""
+    import time
+    from scripts.matcher import build_matcher_index
+
+    start_time = time.perf_counter()
+    index = build_matcher_index(_jobs, max_features=20000)
+    print(f"[app] resume matcher index ready seconds={time.perf_counter() - start_time:.1f}", flush=True)
+    return index
 
 
 def _show_home(jobs):
@@ -174,6 +202,8 @@ def _salary_test_mae():
 
 def _show_predictor(jobs, model_bundle):
     """Collect a role profile and show the model estimate and test MAE."""
+    from scripts.salary_model import predict_salary
+
     st.header("Salary Predictor")
     st.caption("The model estimates posted salary ranges; postings do not confirm actual pay.")
     roles = sorted(jobs["role_category"].dropna().astype(str).unique())
@@ -202,6 +232,12 @@ def _show_predictor(jobs, model_bundle):
 def _show_matcher(jobs):
     """Load sample resumes, show recognized skills, and rank job postings."""
     st.header("Resume Matcher")
+    try:
+        with st.spinner("Preparing resume matcher..."):
+            matcher_index = get_matcher_index(jobs)
+    except Exception as error:
+        st.error(f"Resume Matcher could not prepare its text index: {error}")
+        return
     data_folder = PROJECT_ROOT / "data" / "external"
     sample_files = {
         "Fresher data analyst": data_folder / "resume_fresher_data_analyst.txt",
@@ -221,7 +257,9 @@ def _show_matcher(jobs):
             return
         found_skills = extract_skills(resume)
         st.write("Skills found:", ", ".join(found_skills) if found_skills else "No dictionary skills recognized")
-        matches, missing = match_jobs(resume, jobs, top_n=10)
+        from scripts.matcher import match_jobs
+
+        matches, missing = match_jobs(resume, jobs, top_n=10, matcher_index=matcher_index)
         if matches.empty:
             st.info("No job postings were available to compare.")
             return
@@ -242,6 +280,7 @@ def _show_about():
 
 def main():
     """Load app data and show a selected page with friendly setup errors."""
+    print("[app] start", flush=True)
     st.set_page_config(page_title="India Job Market Intelligence", layout="wide")
     st.title("India Job Market Intelligence")
     try:
@@ -249,12 +288,7 @@ def main():
     except FileNotFoundError as error:
         st.error(f"Processed job data is unavailable: {error}")
         st.stop()
-    try:
-        with st.spinner("Preparing salary model (first run only)"):
-            salary_model = get_salary_model()
-    except Exception as error:
-        salary_model = None
-        st.error(f"Salary Predictor is unavailable. Check the processed CSV and model setup. Details: {error}")
+    st.sidebar.caption("A page's first visit may take a few seconds while its data, text index, or model loads.")
     page = st.sidebar.radio("Page", ["Home", "Market Explorer", "City Ranking", "Salary Predictor", "Resume Matcher", "About"])
     if page == "Home":
         _show_home(jobs)
@@ -263,8 +297,12 @@ def main():
     elif page == "City Ranking":
         _show_city_ranking()
     elif page == "Salary Predictor":
-        if salary_model is not None:
+        try:
+            with st.spinner("Loading salary model..."):
+                salary_model = get_salary_model(jobs)
             _show_predictor(jobs, salary_model)
+        except Exception as error:
+            st.error(f"Salary Predictor could not load a model or train its lightweight fallback: {error}")
     elif page == "Resume Matcher":
         _show_matcher(jobs)
     else:

@@ -14,3 +14,4 @@ node_modules/
 *.pkl
 !models/*.pkl
 models/*.joblib
+!models/salary_model.joblib
