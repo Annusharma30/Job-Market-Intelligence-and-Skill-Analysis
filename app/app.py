@@ -8,9 +8,12 @@ from pathlib import Path
 import pandas as pd
 import streamlit as st
 
-PROJECT_ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(PROJECT_ROOT))
-from app.ui import (  # noqa: E402
+APP_DIR = Path(__file__).resolve().parent
+PROJECT_ROOT = APP_DIR.parent
+# Keep sibling UI imports and the repository's shared scripts resolvable when run as a script.
+sys.path.insert(0, str(APP_DIR))
+sys.path.insert(1, str(PROJECT_ROOT))
+from ui import (  # noqa: E402
     PLOTLY_COLORS,
     feature_card,
     hero_banner,
