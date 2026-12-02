@@ -1,0 +1,68 @@
+statistic,where_shown,app_value,independent_value,match
+Tech postings,Home KPI,32438,32438,True
+Unique skills,Home KPI,18740,18740,True
+Cities,Home KPI,428,428,True
+Companies,Home KPI,6482,6482,True
+Market postings: default,Market Explorer match count,32438,32438,True
+Market postings: Data Analyst role,Market Explorer match count,380,380,True
+Market postings: Bengaluru city,Market Explorer match count,9358,9358,True
+Market postings: Hyderabad Software Engineer fresher band,Market Explorer match count,446,446,True
+Top skill postings: Python,Market Explorer Skills tab,5044,5044,True
+Top skill postings: Java,Market Explorer Skills tab,4057,4057,True
+Top skill postings: SQL,Market Explorer Skills tab,3836,3836,True
+Top skill postings: CSS,Market Explorer Skills tab,3730,3730,True
+Top skill postings: C#,Market Explorer Skills tab,2712,2712,True
+Top skill postings: JavaScript,Market Explorer Skills tab,2588,2588,True
+Top skill postings: AWS,Market Explorer Skills tab,2035,2035,True
+Top skill postings: Agile,Market Explorer Skills tab,1978,1978,True
+Top skill postings: Azure,Market Explorer Skills tab,1971,1971,True
+Top skill postings: C++,Market Explorer Skills tab,1624,1624,True
+Top skill postings: Microservices,Market Explorer Skills tab,1522,1522,True
+Top skill postings: Spring Boot,Market Explorer Skills tab,1494,1494,True
+Top skill postings: React,Market Explorer Skills tab,1482,1482,True
+Top skill postings: Kubernetes,Market Explorer Skills tab,1352,1352,True
+Top skill postings: HTML,Market Explorer Skills tab,1344,1344,True
+Salary median: Data Analyst,Market Explorer Salary tab; Role=Data Analyst,11.00,11.00,True
+Salary mean: Data Analyst,Market Explorer Salary tab; Role=Data Analyst,12.45,12.45,True
+City Bengaluru: FOI score,City Ranking top five,56.50138387367568,56.50138387367568,True
+City Bengaluru: Tech postings,City Ranking top five,9358,9358.0,True
+City Bengaluru: Fresher percentage,City Ranking top five,16.9,16.9,True
+City Bengaluru: Median salary LPA,City Ranking top five,13.25,13.25,True
+City Hyderabad: FOI score,City Ranking top five,56.4739663565839,56.4739663565839,True
+City Hyderabad: Tech postings,City Ranking top five,5502,5502.0,True
+City Hyderabad: Fresher percentage,City Ranking top five,14.4,14.4,True
+City Hyderabad: Median salary LPA,City Ranking top five,13.5,13.5,True
+City Mohali: FOI score,City Ranking top five,49.63813729985173,49.63813729985173,True
+City Mohali: Tech postings,City Ranking top five,122,122.0,True
+City Mohali: Fresher percentage,City Ranking top five,46.7,46.7,True
+City Mohali: Median salary LPA,City Ranking top five,6.5,6.5,True
+City Gurugram: FOI score,City Ranking top five,49.529541966902855,49.529541966902855,True
+City Gurugram: Tech postings,City Ranking top five,1319,1319.0,True
+City Gurugram: Fresher percentage,City Ranking top five,24.4,24.4,True
+City Gurugram: Median salary LPA,City Ranking top five,10.5,10.5,True
+City Thane: FOI score,City Ranking top five,48.45525578410358,48.45525578410358,True
+City Thane: Tech postings,City Ranking top five,148,148.0,True
+City Thane: Fresher percentage,City Ranking top five,43.9,43.9,True
+City Thane: Median salary LPA,City Ranking top five,6.625,6.625,True
+Small-sample warning cities,City Ranking,['Chandigarh'],['Chandigarh'],True
+Salary predictor MAE margin,Salary Predictor,3.822624730593142,3.822624730593142,True
+Sample resume top match score (%),Resume Matcher result table,38.3,38.3,True
+Sample resume score range,Resume Matcher result table,38.3,0 to 100,True
+Sample resume top match title,Resume Matcher result table,Data Analyst 2,Data Analyst 2,True
+README dataset counts,README Dataset,"The source is the Naukri.com India Job Market 2025–26 dataset. The tracked `data/processed/tech_jobs_cleaned.csv` file contains 32,438 classified technology postings. The original summary reports 97,929 source postings. Those technology postings contain 18,740 distinct trimmed, case-insensitive skill labels, 428 distinct city labels, and 6,482 companies. Skill labels are not merged into canonical concepts; the city-label count includes the `Not Specified` placeholder. The raw CSV is ignored by Git; the processed file needed by the app is tracked. The cleaning notebooks and [data dictionary](docs/data_dictionary.md) describe the data.","97,929; 32,438; 18,740; 428; 6,482",True
+README finding 1,README key findings row 1,"| 1 | Python is the most common skill label | 4,959 postings; 15.29% | Uses unique posting IDs in the exploded skills table. |","4,959; 15.29%",True
+README finding 2,README key findings row 2,"| 2 | Fresher-eligible postings are a minority | 6,556; 20.21% | Uses the cleaned indicator based on minimum experience. |","6,556; 20.21%",True
+README finding 3,README key findings row 3,| 3 | Hyderabad and Bengaluru disclosed salaries are similar in this test | Median ₹13.50 vs ₹13.25 LPA; Mann–Whitney p = 0.4745 | A non-significant result does not prove equal distributions. |,13.50; 13.25; 0.4745,True
+README finding 4,README key findings row 4,| 4 | Technical Lead / Architect postings have a higher salary median than Software Engineer postings | ₹25.00 vs ₹5.875 LPA; 4.26× | Medians are from disclosed postings and are not adjusted for other differences. |,25.00; 5.875; 4.26×,True
+README finding 5,README key findings row 5,| 5 | Generative AI has a high unadjusted salary premium in this sample | ₹22.50 vs ₹9.00 LPA overall median; +150% | Only 60 skill-tagged postings had disclosed positive salary; association is not causation. |,22.50; 9.00; 150%; 60,True
+README finding 6,README key findings row 6,"| 6 | Accenture has the largest fresher-eligible posting count | 1,088 | Dataset and scrape coverage determine the count. |","Accenture; 1,088",True
+README finding 7,README key findings row 7,"| 7 | Posting counts vary across relative age buckets | `5 Days Ago`: 157; `4 Days Ago`: 5,712 | `jobUploaded` is relative age, not a calendar weekday; this does not support a weekend claim. |","157; 5,712",True
+README finding 8,README key findings row 8,| 8 | Spring Boot and Microservices are the strongest pair among the top skill labels | Jaccard 0.4053 | The search is limited to the 15 most frequent skill labels. |,Microservices; Spring Boot; 0.4053,True
+README finding 9,README key findings row 9,"| 9 | Skill count has a small, non-significant Pearson correlation with disclosed salary | r = 0.0201; p = 0.1088 | Correlation does not rule out role-specific patterns. |",0.0201; 0.1088,True
+README finding 10,README key findings row 10,"| 10 | Bengaluru has the highest saved Fresher Opportunity Index score | 56.5/100; no city reaches 70 | FOI weights are analyst-selected priorities, not learned values. |",Bengaluru; 56.5; 0; 70,True
+README salary metrics: Role median baseline,README Salary model table,| Role median baseline | 6.279 | 9.313 | 0.080 |,6.279; 9.313; 0.080,True
+README salary metrics: Ridge regression,README Salary model table,| Ridge regression | 4.373 | 7.184 | 0.453 |,4.373; 7.184; 0.453,True
+README salary metrics: Random forest,README Salary model table,| Random forest | 3.823 | 6.369 | 0.570 |,3.823; 6.369; 0.570,True
+Salary model feature-skill count,README Salary model section,30,30,True
+Resume matcher text weight,README Resume matcher section,0.6,0.6,True
+Resume matcher skill weight,README Resume matcher section,0.4,0.4,True
