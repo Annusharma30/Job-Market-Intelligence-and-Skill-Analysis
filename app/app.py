@@ -1,7 +1,6 @@
 """Streamlit pages for exploring the India tech job market."""
 
 import ast
-import html
 import sys
 from pathlib import Path
 
@@ -10,18 +9,8 @@ import streamlit as st
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(PROJECT_ROOT))
-from app.ui import (  # noqa: E402
-    PLOTLY_COLORS,
-    feature_card,
-    hero_banner,
-    kpi_card,
-    load_styles,
-    page_footer,
-    result_card,
-    skill_chip,
-)
-from scripts.data_loader import APP_COLUMNS, load_jobs  # noqa: E402
-from scripts.skills import extract_skills  # noqa: E402
+from scripts.data_loader import APP_COLUMNS, load_jobs
+from scripts.skills import extract_skills
 
 
 @st.cache_data
@@ -106,68 +95,35 @@ def get_matcher_index(_jobs):
     return index
 
 
-def _plotly_layout(figure, height=390):
-    """Apply consistent transparent layout and palette to a Plotly chart."""
-    figure.update_layout(
-        template="plotly_white",
-        height=height,
-        paper_bgcolor="rgba(0,0,0,0)",
-        plot_bgcolor="rgba(0,0,0,0)",
-        font={"family": "Inter, sans-serif", "color": PLOTLY_COLORS["muted"], "size": 12},
-        margin={"l": 12, "r": 16, "t": 42, "b": 12},
-        title_font={"family": "Poppins, sans-serif", "color": PLOTLY_COLORS["indigo"], "size": 17},
-        showlegend=False,
-    )
-    figure.update_xaxes(showgrid=False, zeroline=False, linecolor="rgba(100,116,139,.22)")
-    figure.update_yaxes(showgrid=False, zeroline=False, linecolor="rgba(100,116,139,.22)")
-    return figure
-
-
 def _show_home(jobs):
     """Show the project overview and data-derived headline counts."""
+    st.header("India Job Market Intelligence")
+    st.write(
+        "Job seekers and hiring teams need a clearer view of which skills appear in technology postings, "
+        "how posted salary varies by role and city, and where entry-level opportunities are concentrated. "
+        "This project analyzes cleaned Naukri.com postings and provides a salary estimate and resume-to-job matches."
+    )
     metrics = _headline_metrics(jobs)
-    badges = [f"{len(jobs):,} technology postings", f"{metrics['Cities']:,} cities represented"]
-    hero_banner(
-        "India Job Market Intelligence",
-        "Explore technology job demand, posted salaries, city opportunity, and resume matches.",
-        badges,
-    )
-    if jobs.empty:
-        st.markdown('<div class="muted-note">Job data is empty, so headline metrics are unavailable.</div>', unsafe_allow_html=True)
-    else:
-        columns = st.columns(4)
-        icons = ("▤", "✦", "⌖", "◉")
-        for column, (label, value), icon in zip(columns, metrics.items(), icons):
-            with column:
-                kpi_card(label, value, icon)
-    st.subheader("What you can do here")
-    card_columns = st.columns(3)
-    cards = (
-        ("📊", "Explore the market", "Filter postings and compare recognized skills and disclosed salaries."),
-        ("🌆", "Compare cities", "Review the established Fresher Opportunity Index and its sample sizes."),
-        ("🧭", "Match a resume", "Find related roles and review recognized skill overlap and gaps."),
-    )
-    for column, card in zip(card_columns, cards):
-        with column:
-            feature_card(*card)
+    columns = st.columns(4)
+    for column, (label, value) in zip(columns, metrics.items()):
+        column.metric(label, f"{value:,}")
     st.subheader("How to use this app")
-    st.markdown("Choose a page from the sidebar. Market Explorer filters the same postings used for the headline counts; Salary Predictor estimates a posted range from a role profile; Resume Matcher compares the resume with job text and skill tags.")
+    st.markdown(
+        "1. Explore postings by city, role, and experience.\n"
+        "2. Compare city scores using the existing Fresher Opportunity Index.\n"
+        "3. Estimate a posted salary range from a role profile.\n"
+        "4. Paste a resume or load a fictional sample to find related postings and skill gaps."
+    )
 
 
 def _show_market(jobs):
     """Filter postings, summarize skills and salaries, and show up to 50 rows."""
     st.header("Market Explorer")
-    with st.container(border=True):
-        st.markdown("#### Refine the market view")
-        cities = sorted(jobs["primary_city"].dropna().astype(str).unique())
-        roles = sorted(jobs["role_category"].dropna().astype(str).unique())
-        first, second, third = st.columns(3)
-        with first:
-            city = st.selectbox("City", ["All"] + cities)
-        with second:
-            role = st.selectbox("Role", ["All"] + roles)
-        with third:
-            band = st.selectbox("Experience band", ["All", "0–2 years", "3–5 years", "6+ years"])
+    cities = sorted(jobs["primary_city"].dropna().astype(str).unique())
+    roles = sorted(jobs["role_category"].dropna().astype(str).unique())
+    city = st.selectbox("City", ["All"] + cities)
+    role = st.selectbox("Role", ["All"] + roles)
+    band = st.selectbox("Experience band", ["All", "0–2 years", "3–5 years", "6+ years"])
     data = jobs.copy()
     if city != "All":
         data = data[data["primary_city"] == city]
@@ -180,108 +136,58 @@ def _show_market(jobs):
         data = data[experience.between(3, 5)]
     elif band == "6+ years":
         data = data[experience >= 6]
-    st.markdown(f'<span class="match-pill">{len(data):,} postings match</span>', unsafe_allow_html=True)
+    st.write(f"{len(data):,} postings match these filters.")
     if data.empty:
-        st.markdown('<div class="muted-note">No postings match these filters. Try another city, role, or experience band.</div>', unsafe_allow_html=True)
+        st.info("No postings match this selection. Try a different city, role, or experience band.")
         return
     skill_counts = {}
     for text in data["tagsAndSkills"].fillna(""):
         for skill in extract_skills(text):
             skill_counts[skill] = skill_counts.get(skill, 0) + 1
-    skills_tab, salary_tab, postings_tab = st.tabs(["Skills", "Salary", "Postings"])
-    with skills_tab:
-        st.subheader("Most common recognized skills")
+    left, right = st.columns(2)
+    with left:
+        st.subheader("Top recognized skills")
         if skill_counts:
-            import plotly.express as px
-
-            top_skills = pd.Series(skill_counts).sort_values(ascending=False).head(15).sort_values()
-            figure = px.bar(
-                x=top_skills.values,
-                y=top_skills.index,
-                orientation="h",
-                labels={"x": "Postings", "y": "Skill"},
-                color=top_skills.values,
-                color_continuous_scale=[PLOTLY_COLORS["indigo"], PLOTLY_COLORS["teal"]],
-            )
-            figure.update_layout(coloraxis_showscale=False, title="Top 15 skills by posting count")
-            st.plotly_chart(_plotly_layout(figure, 440), use_container_width=True, config={"displayModeBar": False})
+            st.bar_chart(pd.Series(skill_counts).sort_values(ascending=False).head(15))
         else:
-            st.markdown('<div class="muted-note">No skills from the app dictionary were found in these postings.</div>', unsafe_allow_html=True)
-    with salary_tab:
-        st.subheader("Disclosed salary distribution")
+            st.info("No skills from the app dictionary were found in these postings.")
+    with right:
+        st.subheader("Disclosed salary distribution (LPA)")
         salaries = pd.to_numeric(data["salary_lpa"], errors="coerce")
         salaries = salaries[salaries > 0]
         if not salaries.empty:
-            import plotly.express as px
-
-            salary_frame = pd.DataFrame({"Salary (LPA)": salaries})
-            figure = px.histogram(
-                salary_frame,
-                x="Salary (LPA)",
-                nbins=20,
-                marginal="violin",
-                color_discrete_sequence=[PLOTLY_COLORS["teal"]],
-                title="Posted salary ranges (disclosed postings)",
-            )
-            figure.add_vline(x=float(salaries.median()), line_dash="dash", line_color=PLOTLY_COLORS["amber"], annotation_text="Median")
-            st.plotly_chart(_plotly_layout(figure, 430), use_container_width=True, config={"displayModeBar": False})
+            salary_bands = salaries.value_counts(bins=20).sort_index()
+            salary_bands.index = salary_bands.index.astype(str)
+            st.bar_chart(salary_bands)
         else:
-            st.markdown('<div class="muted-note">These postings have no disclosed salary values.</div>', unsafe_allow_html=True)
-    with postings_tab:
-        st.subheader("Filtered postings")
-        columns = [name for name in ("title", "companyName", "role_category", "primary_city", "work_mode", "minimumExperience", "salary_lpa") if name in data]
-        st.dataframe(data[columns].head(50), use_container_width=True, hide_index=True)
+            st.info("These postings have no disclosed salary values.")
+    st.subheader("Filtered postings")
+    columns = [name for name in ("title", "companyName", "role_category", "primary_city", "work_mode", "minimumExperience", "salary_lpa") if name in data]
+    st.dataframe(data[columns].head(50), use_container_width=True)
 
 
 def _show_city_ranking():
     """Display FOI results, formula weights, and small-sample notes."""
     st.header("City Ranking")
+    st.write(
+        "FOI = 40% fresher ratio + 30% salary competitiveness + 20% market depth + "
+        "10% work flexibility. The components use the normalization described in the original analysis; "
+        "the weights are analyst-selected priorities."
+    )
     path = PROJECT_ROOT / "outputs" / "tables" / "city_foi_scores.csv"
     if not path.exists():
-        st.markdown('<div class="muted-note">FOI results are missing. Run the analysis notebooks first.</div>', unsafe_allow_html=True)
+        st.error("FOI results are missing. Run the analysis notebooks first.")
         return
     foi = pd.read_csv(path).sort_values("FOI_score", ascending=False)
-    if foi.empty:
-        st.markdown('<div class="muted-note">There are no city scores to display.</div>', unsafe_allow_html=True)
-        return
     if "total_postings" in foi:
         small_sample = pd.to_numeric(foi["total_postings"], errors="coerce") < 100
         foi["sample_note"] = ""
         foi.loc[small_sample, "sample_note"] = "Small sample: fewer than 100 tech postings"
         if small_sample.any():
-            st.markdown('<div class="notice">Cities with fewer than 100 technology postings have scores based on a small sample.</div>', unsafe_allow_html=True)
-    st.subheader("Top three cities")
-    podium = st.columns(3)
-    accents = ("#F59E0B", "#94A3B8", "#B7794A")
-    for rank, (column, (_, row), accent) in enumerate(zip(podium, foi.head(3).iterrows(), accents), start=1):
-        median = row.get("city_median_lpa")
-        median_text = f"₹{median:.2f} LPA median salary" if pd.notna(median) else "Median salary unavailable"
-        with column:
-            st.markdown(
-                f'<div class="podium-card" style="--podium:{accent}"><div class="podium-rank">#{rank}</div>'
-                f'<div class="podium-city">{row["city"]}</div><div class="podium-score">{row["FOI_score"]:.1f}</div>'
-                f'<div class="result-meta">FOI score · {median_text}</div></div>',
-                unsafe_allow_html=True,
-            )
-    import plotly.express as px
-
-    chart_data = foi.copy()
-    chart_data["rank_group"] = ["Top city" if position == 0 else "Other cities" for position in range(len(chart_data))]
-    figure = px.bar(
-        chart_data,
-        x="FOI_score",
-        y="city",
-        orientation="h",
-        color="rank_group",
-        color_discrete_map={"Top city": PLOTLY_COLORS["teal"], "Other cities": PLOTLY_COLORS["indigo"]},
-        labels={"FOI_score": "FOI score", "city": "City", "rank_group": ""},
-        title="Fresher Opportunity Index by city",
-    )
-    figure.update_layout(yaxis={"categoryorder": "array", "categoryarray": chart_data["city"].tolist()})
-    st.plotly_chart(_plotly_layout(figure, max(390, min(720, len(chart_data) * 30))), use_container_width=True, config={"displayModeBar": False})
-    with st.expander("How the index is calculated"):
-        st.write("FOI = 40% fresher ratio + 30% salary competitiveness + 20% market depth + 10% work flexibility. Each component follows the normalization from the original analysis. These weights are analyst-selected priorities, not learned values.")
-    st.dataframe(foi, use_container_width=True, hide_index=True)
+            st.caption("Cities with fewer than 100 tech postings are marked because their scores use a small sample.")
+    st.dataframe(foi, use_container_width=True)
+    st.subheader("Highest FOI scores")
+    st.bar_chart(foi.set_index("city")["FOI_score"].head(15))
 
 
 def _salary_test_mae():
@@ -299,144 +205,91 @@ def _show_predictor(jobs, model_bundle):
     from scripts.salary_model import predict_salary
 
     st.header("Salary Predictor")
-    with st.container(border=True):
-        st.markdown("#### Tell us about the role profile")
-        st.caption("The estimate uses the same inputs as the existing salary model.")
-        roles = sorted(jobs["role_category"].dropna().astype(str).unique())
-        cities = sorted(jobs["primary_city"].dropna().astype(str).unique())
-        with st.form("salary_form"):
-            role = st.selectbox("Role", roles)
-            col_a, col_b = st.columns(2)
-            with col_a:
-                experience = st.number_input("Experience (years)", min_value=0.0, max_value=40.0, value=1.0)
-            with col_b:
-                city = st.selectbox("City", cities)
-            work_mode = st.selectbox("Work mode", ["Unknown", "Onsite", "Hybrid", "Remote"])
-            skills_text = st.text_input("Skills, separated by commas", "Python, SQL")
-            submitted = st.form_submit_button("Estimate salary", type="primary", use_container_width=True)
+    st.caption("The model estimates posted salary ranges; postings do not confirm actual pay.")
+    roles = sorted(jobs["role_category"].dropna().astype(str).unique())
+    cities = sorted(jobs["primary_city"].dropna().astype(str).unique())
+    with st.form("salary_form"):
+        role = st.selectbox("Role", roles)
+        experience = st.number_input("Experience (years)", min_value=0.0, max_value=40.0, value=1.0)
+        city = st.selectbox("City", cities)
+        work_mode = st.selectbox("Work mode", ["Unknown", "Onsite", "Hybrid", "Remote"])
+        skills_text = st.text_input("Skills, separated by commas", "Python, SQL")
+        submitted = st.form_submit_button("Estimate salary")
     if submitted:
         recognized_skills = extract_skills(skills_text)
         estimate = predict_salary(model_bundle, role, experience, city, recognized_skills, work_mode)
+        st.metric("Estimated annual salary", f"₹{estimate:.2f} LPA")
         test_mae = _salary_test_mae()
-        with st.container(border=True):
-            st.markdown("### Estimated posted salary")
-            st.markdown(f'<div class="salary-gradient">₹{estimate:.2f} LPA</div>', unsafe_allow_html=True)
-            if test_mae is not None:
-                st.caption(f"Approximate error reference: ±₹{test_mae:.2f} LPA held-out MAE. This is an average error, not an individual prediction interval.")
-                import plotly.graph_objects as go
-
-                lower = max(0.0, estimate - test_mae)
-                upper = estimate + test_mae
-                width = upper - lower
-                figure = go.Figure()
-                figure.add_trace(go.Bar(x=[width], y=["Approximate MAE range"], base=[lower], orientation="h", customdata=[[lower, upper]], marker_color=PLOTLY_COLORS["teal"], hovertemplate="Range: ₹%{customdata[0]:.2f}–₹%{customdata[1]:.2f} LPA<extra></extra>"))
-                figure.add_vline(x=estimate, line_color=PLOTLY_COLORS["indigo"], line_width=3, annotation_text="Estimate")
-                figure.update_layout(title="Estimate with the model's held-out MAE reference", xaxis_title="Annual salary (LPA)", showlegend=False)
-                st.plotly_chart(_plotly_layout(figure, 210), use_container_width=True, config={"displayModeBar": False})
+        if test_mae is not None:
+            st.caption(f"Approximate error reference: ±₹{test_mae:.2f} LPA held-out MAE. This is an average error, not an individual prediction interval.")
         if recognized_skills:
-            st.caption("Recognized skills")
-            for skill in recognized_skills:
-                skill_chip(skill, "found")
+            st.write("Recognized skills:", ", ".join(recognized_skills))
         else:
-            st.markdown('<div class="muted-note">No skills from the app dictionary were recognized; the estimate uses the other inputs.</div>', unsafe_allow_html=True)
-        st.markdown('<div class="muted-note">Salary values are posted ranges, not verified actual pay. Treat this result as an estimate.</div>', unsafe_allow_html=True)
-        st.toast("Salary estimate is ready", icon="✓")
+            st.info("No skills from the app dictionary were recognized; the estimate uses the other inputs.")
+        st.warning("Salary values are posted ranges, not verified actual pay. Treat this result as an estimate.")
 
 
 def _show_matcher(jobs):
     """Load sample resumes, show recognized skills, and rank job postings."""
     st.header("Resume Matcher")
     try:
-        with st.spinner("Finding the best text matches..."):
+        with st.spinner("Preparing resume matcher..."):
             matcher_index = get_matcher_index(jobs)
     except Exception as error:
-        st.markdown(f'<div class="notice">Resume Matcher could not prepare its text index: {html.escape(str(error))}</div>', unsafe_allow_html=True)
+        st.error(f"Resume Matcher could not prepare its text index: {error}")
         return
     data_folder = PROJECT_ROOT / "data" / "external"
     sample_files = {
         "Fresher data analyst": data_folder / "resume_fresher_data_analyst.txt",
         "Backend developer": data_folder / "resume_backend_developer.txt",
     }
-    left, right = st.columns([.95, 1.05], gap="large")
-    with left:
-        with st.container(border=True):
-            st.markdown("#### Your resume")
-            button_columns = st.columns(2)
-            for column, (label, path) in zip(button_columns, sample_files.items()):
-                with column:
-                    if st.button(f"Load {label}", use_container_width=True):
-                        if path.exists():
-                            st.session_state["resume_text"] = path.read_text(encoding="utf-8")
-                        else:
-                            st.warning(f"Sample resume is missing: {path.name}")
-            resume = st.text_area("Paste or edit resume text", key="resume_text", height=250, label_visibility="collapsed", placeholder="Add experience, skills, and projects…")
-            match_clicked = st.button("Find matching jobs", type="primary", use_container_width=True)
-        st.markdown('<div class="muted-note">TF-IDF compares words and recognized skills. It does not understand meaning or assess candidate quality.</div>', unsafe_allow_html=True)
-    with right:
-        st.markdown("#### Match results")
-        if not match_clicked:
-            st.markdown('<div class="muted-note">Add resume text or load a fictional sample, then find matching jobs.</div>', unsafe_allow_html=True)
-            return
+    left, right = st.columns(2)
+    for column, (label, path) in zip((left, right), sample_files.items()):
+        if column.button(f"Load {label} sample"):
+            if path.exists():
+                st.session_state["resume_text"] = path.read_text(encoding="utf-8")
+            else:
+                st.error(f"Sample resume is missing: {path.name}")
+    resume = st.text_area("Paste or edit resume text", key="resume_text", height=220)
+    if st.button("Find matching jobs"):
         if not resume.strip():
-            st.markdown('<div class="muted-note">Paste resume text or load a sample resume first.</div>', unsafe_allow_html=True)
+            st.info("Paste resume text or load a sample resume first.")
             return
         found_skills = extract_skills(resume)
-        st.caption("Recognized skills")
-        if found_skills:
-            for skill in found_skills:
-                skill_chip(skill, "found")
-        else:
-            st.caption("No dictionary skills recognized in this resume.")
+        st.write("Skills found:", ", ".join(found_skills) if found_skills else "No dictionary skills recognized")
         from scripts.matcher import match_jobs
 
         matches, missing = match_jobs(resume, jobs, top_n=10, matcher_index=matcher_index)
         if matches.empty:
-            st.markdown('<div class="muted-note">No job postings were available to compare.</div>', unsafe_allow_html=True)
+            st.info("No job postings were available to compare.")
             return
-        st.caption(f"Showing {len(matches):,} closest postings")
-        for _, row in matches.iterrows():
-            result_card(row.get("title", "Job posting"), row.get("companyName", "Company unavailable"), row.get("primary_city", "City unavailable"), row.get("match_score", 0))
-        st.markdown("**Skills to explore from matching jobs**")
-        if missing:
-            for skill in missing:
-                skill_chip(skill, "missing")
-        else:
-            st.caption("No additional dictionary skills stood out in these matches.")
+        columns = [name for name in ("title", "role_category", "primary_city", "match_score") if name in matches]
+        st.subheader("Top matching postings")
+        st.dataframe(matches[columns], use_container_width=True)
+        st.write("Missing skills found in at least 30% of matches:", ", ".join(missing) if missing else "None identified")
+    st.caption("This matcher uses TF-IDF keyword similarity and a skill-overlap score; it does not understand meaning or assess candidate quality.")
 
 
 def _show_about():
     """Describe the data source, project limitations, and author."""
-    st.header("About this project")
-    left, right = st.columns(2, gap="large")
-    with left:
-        with st.container(border=True):
-            st.markdown("### The dataset")
-            st.write("A scraped snapshot of Naukri.com India job postings, prepared for analysis of technology skills, posted salary ranges, cities, and fresher access.")
-            st.markdown("[Dataset source on Kaggle](https://www.kaggle.com/datasets/shivamshrivastava21/indian-job-market-dataset-2025-2026)")
-            st.markdown("[Project repository](https://github.com/Annusharma30/Job-Market-Intelligence-and-Skill-Analysis)")
-    with right:
-        with st.container(border=True):
-            st.markdown("### Limitations")
-            st.write("Coverage reflects the scrape, salary disclosure is selective, and posted ranges are not verified pay. Skill extraction uses a finite dictionary; the resume matcher compares words; FOI weights are analyst-selected. Salary estimates need later or external validation.")
-            st.markdown("### Built by Annu Sharma")
-            st.markdown("[GitHub profile](https://github.com/Annusharma30)")
+    st.header("About")
+    st.write("Dataset source: [Naukri.com India Job Market 2025–26 on Kaggle](https://www.kaggle.com/datasets/shivamshrivastava21/indian-job-market-dataset-2025-2026).")
+    st.write("The data is a scraped snapshot. Salary is disclosed selectively and describes posted ranges, not verified pay. Skill extraction uses a finite dictionary, the role classifier inherits the notebook's keyword rules, and TF-IDF compares words rather than meaning. FOI weights are analyst-selected, and model estimates need validation on later or external data.")
+    st.write("Author: Annu Sharma — [GitHub](https://github.com/Annusharma30).")
 
 
 def main():
     """Load app data and show a selected page with friendly setup errors."""
     print("[app] start", flush=True)
-    st.set_page_config(page_title="India Job Market Intelligence", page_icon="📊", layout="wide")
-    load_styles()
-    st.sidebar.markdown("## 📊 Market Intelligence")
-    st.sidebar.caption("India technology jobs · Skills · Salary")
+    st.set_page_config(page_title="India Job Market Intelligence", layout="wide")
+    st.title("India Job Market Intelligence")
     try:
         jobs = get_jobs()
     except FileNotFoundError as error:
-        st.markdown(f'<div class="notice">Processed job data is unavailable: {html.escape(str(error))}</div>', unsafe_allow_html=True)
+        st.error(f"Processed job data is unavailable: {error}")
         st.stop()
     st.sidebar.caption("A page's first visit may take a few seconds while its data, text index, or model loads.")
-    icons = {"Home": "⌂  Home", "Market Explorer": "◉  Market Explorer", "City Ranking": "⌖  City Ranking", "Salary Predictor": "＄  Salary Predictor", "Resume Matcher": "✦  Resume Matcher", "About": "ⓘ  About"}
-    page = st.sidebar.radio("Page", list(icons), format_func=lambda item: icons[item], label_visibility="collapsed")
+    page = st.sidebar.radio("Page", ["Home", "Market Explorer", "City Ranking", "Salary Predictor", "Resume Matcher", "About"])
     if page == "Home":
         _show_home(jobs)
     elif page == "Market Explorer":
@@ -445,16 +298,15 @@ def main():
         _show_city_ranking()
     elif page == "Salary Predictor":
         try:
-            with st.spinner("Preparing your salary estimate..."):
+            with st.spinner("Loading salary model..."):
                 salary_model = get_salary_model(jobs)
             _show_predictor(jobs, salary_model)
         except Exception as error:
-            st.markdown(f'<div class="notice">Salary Predictor could not load a model or its lightweight fallback: {html.escape(str(error))}</div>', unsafe_allow_html=True)
+            st.error(f"Salary Predictor could not load a model or train its lightweight fallback: {error}")
     elif page == "Resume Matcher":
         _show_matcher(jobs)
     else:
         _show_about()
-    page_footer()
 
 
 if __name__ == "__main__":
