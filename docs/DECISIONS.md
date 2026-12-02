@@ -20,3 +20,6 @@
 - **Score diagnostics:** save train and test metrics plus the R2 gap in `outputs/tables/salary_model_diagnostics.csv`. A test result is more useful when the fit gap is visible beside it.
 - **README findings audit:** calculate the ten headline results into `outputs/tables/project_findings.csv` from the existing processed tables. Relative `jobUploaded` ages are not calendar weekdays, so the low-volume age bucket is not described as a weekend effect.
 - **Small-city annotation:** mark FOI cities with fewer than 100 postings in the app. This is a simple sample-size cue, not a recalculation of the existing FOI score.
+- **Minimal app UI:** use built-in Streamlit metrics, columns, tabs, tables, and bar charts. Keep the small indigo theme in `.streamlit/config.toml`; avoid extra chart packages and custom CSS so the app remains easy to explain and light to start.
+- **Tech posting KPI:** count rows in `tech_jobs_cleaned.csv` because that file is already restricted to technology postings. The KPI does not filter on a boolean `is_tech_role` column; an empty file now produces a clear error instead of a misleading zero.
+- **Unique skill labels:** count trimmed, case-insensitive strings in `skills_list` from the same processed tech CSV used by the app. Do not merge synonyms or spelling variants, so this is a label count rather than a count of canonical skill concepts.

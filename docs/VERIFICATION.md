@@ -56,3 +56,11 @@ All tracked files larger than 10 MiB at the time of the scan:
 - Pinned requirements installed successfully in the local Python 3.13 environment. The local machine does not have Python 3.11 installed, so the workflow is the Python 3.11 verification.
 - No Windows absolute paths were found in app, scripts, docs, README, or requirements.
 - A broad credential-keyword scan returned ordinary text such as `token` in documentation/tests, the `asttokens` package name, job-description terms in data, and encoded notebook chart output. A targeted scan for credential assignments to API keys, access tokens, passwords, or secrets found no matches.
+
+## App statistic audit (December 2, 2026)
+
+The previously reported zero tech-postings KPI cannot be reproduced from the current tracked app and data. `scripts/data_loader.py` loads the tech-only `tech_jobs_cleaned.csv`; its 32,438 rows are the technology postings. The Home KPI uses `len(jobs)`. It does not read or filter a boolean `is_tech_role` field, and the app stops with a clear message if this processed file is empty. Independent pandas checks also confirm the four Home values: 32,438 postings, 18,740 distinct skill labels, 428 distinct city labels, and 6,482 companies.
+
+The 18,740 versus 18,702 skill-label difference came from counting different processed fields. The app counts the current tech CSV's `skills_list` labels after trimming whitespace and case-folding; `project_findings.csv` previously counted case-sensitive labels in `skills_exploded.csv`, which has 241,109 rows from a different processing snapshot. The app and README now use the same explicit definition and number. The 428 city-label count includes the `Not Specified` placeholder, which is disclosed in the README.
+
+`scripts/audit_stats.py` recomputes the UI values and README findings from the processed data, then compares them with app calculations and saved model metrics. It writes `outputs/tables/app_stats_audit.csv` with 67 comparisons: **67 matched, 0 mismatched**. The checks cover Home KPIs, the default and three Market Explorer filter counts, the top 15 skill counts, role salary median/mean, all four fields for the top five FOI cities, the small-sample warning, salary MAE, a sample resume score, README findings, and README model metrics.

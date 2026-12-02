@@ -10,7 +10,7 @@ Job seekers and hiring teams need a clearer view of which skills appear in techn
 
 ## Dataset
 
-The source is the Naukri.com India Job Market 2025–26 dataset. The tracked `data/processed/tech_jobs_cleaned.csv` file contains 32,438 classified technology postings. The original summary reports 97,929 source postings. The raw CSV is ignored by Git; the processed file needed by the app is tracked. The cleaning notebooks and [data dictionary](docs/data_dictionary.md) describe the data.
+The source is the Naukri.com India Job Market 2025–26 dataset. The tracked `data/processed/tech_jobs_cleaned.csv` file contains 32,438 classified technology postings. The original summary reports 97,929 source postings. Those technology postings contain 18,740 distinct trimmed, case-insensitive skill labels, 428 distinct city labels, and 6,482 companies. Skill labels are not merged into canonical concepts; the city-label count includes the `Not Specified` placeholder. The raw CSV is ignored by Git; the processed file needed by the app is tracked. The cleaning notebooks and [data dictionary](docs/data_dictionary.md) describe the data.
 
 ## Key findings
 

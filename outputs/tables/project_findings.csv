@@ -1,6 +1,6 @@
 finding,primary_metric,primary_value,primary_unit,secondary_metric,secondary_value,secondary_unit,method_note
 Source postings,raw_postings,97929,postings,tech_postings,32438,postings,Raw count is read from the tracked cleaning summary; tech count is counted in the processed tech CSV.
-Unique skill labels,unique_skills,18702,labels,,,,Distinct labels in the existing exploded skills table.
+Unique skill labels,unique_skills,18740,labels,,,,Distinct trimmed case-insensitive labels in skills_list from the processed tech-only CSV; synonyms and spelling variants are not merged.
 Cities and companies,cities,428,cities,companies,6482,companies,
 Top skill demand,Python_postings,4959,postings,penetration_pct,15.287625624267834,percent,Counts unique posting IDs in the exploded skills table.
 Fresher eligibility,fresher_postings,6556,postings,fresher_share_pct,20.210863801714037,percent,Uses the cleaned fresher_eligible column.

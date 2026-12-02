@@ -1,5 +1,6 @@
 """Recalculate the README's original headline findings from processed tables."""
 
+import ast
 import json
 from itertools import combinations
 from pathlib import Path
@@ -26,6 +27,19 @@ def _row(name, primary, primary_value, primary_unit, secondary="", secondary_val
     }
 
 
+def _unique_tech_skill_labels(jobs):
+    """Count distinct case-insensitive labels in the app's tech-only CSV."""
+    labels = set()
+    for value in jobs["skills_list"].fillna(""):
+        try:
+            parsed = ast.literal_eval(str(value))
+            parts = parsed if isinstance(parsed, list) else str(value).split(",")
+        except (ValueError, SyntaxError):
+            parts = str(value).split(",")
+        labels.update(str(part).strip().casefold() for part in parts if str(part).strip())
+    return len(labels)
+
+
 def calculate_project_findings():
     """Recalculate the project summary and ten headline finding metrics."""
     jobs = load_jobs()
@@ -35,7 +49,7 @@ def calculate_project_findings():
     source_summary = json.loads(summary_path.read_text(encoding="utf-8"))
     rows = [
         _row("Source postings", "raw_postings", source_summary["total_raw_records"], "postings", "tech_postings", len(jobs), "postings", "Raw count is read from the tracked cleaning summary; tech count is counted in the processed tech CSV."),
-        _row("Unique skill labels", "unique_skills", skills["skill"].nunique(), "labels", note="Distinct labels in the existing exploded skills table."),
+        _row("Unique skill labels", "unique_skills", _unique_tech_skill_labels(jobs), "labels", note="Distinct trimmed case-insensitive labels in skills_list from the processed tech-only CSV; synonyms and spelling variants are not merged."),
         _row("Cities and companies", "cities", jobs["primary_city"].nunique(), "cities", "companies", jobs["companyName"].nunique(), "companies"),
     ]
 
