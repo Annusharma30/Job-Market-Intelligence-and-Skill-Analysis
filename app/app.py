@@ -1,6 +1,7 @@
 """Streamlit pages for exploring the India tech job market."""
 
 import ast
+import math
 import sys
 from pathlib import Path
 
@@ -33,10 +34,16 @@ def get_jobs():
 
 def _skill_values(value):
     """Read a list of skill names stored in the processed CSV."""
+    if value is None or (isinstance(value, float) and pd.isna(value)):
+        return []
     try:
         parsed = ast.literal_eval(str(value))
         if isinstance(parsed, list):
-            return [str(skill).strip() for skill in parsed if str(skill).strip()]
+            return [
+                str(skill).strip()
+                for skill in parsed
+                if skill is not None and not (isinstance(skill, float) and pd.isna(skill)) and str(skill).strip()
+            ]
     except (ValueError, SyntaxError):
         pass
     return [part.strip() for part in str(value).split(",") if part.strip()]
@@ -49,12 +56,45 @@ def _headline_metrics(jobs):
         for value in jobs.get("skills_list", pd.Series("", index=jobs.index))
         for skill in _skill_values(value)
     }
+    # WHY: this file is already tech-only; counting rows avoids fragile boolean filters.
     return {
         "Tech postings": len(jobs),
         "Unique skills": len(unique_skills),
         "Cities": jobs.get("primary_city", pd.Series(dtype=str)).nunique(),
         "Companies": jobs.get("companyName", pd.Series(dtype=str)).nunique(),
     }
+
+
+def _filter_jobs(jobs, city="All", role="All", band="All"):
+    """Apply the same three Market Explorer filters used by the page."""
+    data = jobs.copy()
+    if city != "All":
+        data = data[data["primary_city"] == city]
+    if role != "All":
+        data = data[data["role_category"] == role]
+    experience = pd.to_numeric(data["minimumExperience"], errors="coerce")
+    if band == "0–2 years":
+        data = data[experience <= 2]
+    elif band == "3–5 years":
+        data = data[experience.between(3, 5)]
+    elif band == "6+ years":
+        data = data[experience >= 6]
+    return data
+
+
+def _skill_counts(data):
+    """Count postings containing each recognized skill label."""
+    counts = {}
+    for text in data["tagsAndSkills"].fillna(""):
+        for skill in extract_skills(text):
+            counts[skill] = counts.get(skill, 0) + 1
+    return pd.Series(counts, dtype="int64").sort_values(ascending=False)
+
+
+def _salary_values(data):
+    """Return positive disclosed salary values for the selected postings."""
+    salaries = pd.to_numeric(data["salary_lpa"], errors="coerce")
+    return salaries[salaries > 0].dropna()
 
 
 @st.cache_resource
@@ -98,15 +138,16 @@ def get_matcher_index(_jobs):
 def _show_home(jobs):
     """Show the project overview and data-derived headline counts."""
     st.header("India Job Market Intelligence")
-    st.write(
-        "Job seekers and hiring teams need a clearer view of which skills appear in technology postings, "
-        "how posted salary varies by role and city, and where entry-level opportunities are concentrated. "
-        "This project analyzes cleaned Naukri.com postings and provides a salary estimate and resume-to-job matches."
-    )
+    st.caption("Explore skill demand, posted salaries, city opportunity, and resume-to-job matches.")
+    st.write("This project analyzes cleaned Naukri.com postings to help job seekers and hiring teams compare technology roles, skills, and cities.")
     metrics = _headline_metrics(jobs)
     columns = st.columns(4)
     for column, (label, value) in zip(columns, metrics.items()):
-        column.metric(label, f"{value:,}")
+        if value > 0:
+            column.metric(label, f"{value:,}")
+        else:
+            column.info(f"{label} unavailable in the processed data.")
+    st.caption("Unique skills counts distinct trimmed labels without merging synonyms or spelling variants.")
     st.subheader("How to use this app")
     st.markdown(
         "1. Explore postings by city, role, and experience.\n"
@@ -119,75 +160,70 @@ def _show_home(jobs):
 def _show_market(jobs):
     """Filter postings, summarize skills and salaries, and show up to 50 rows."""
     st.header("Market Explorer")
+    st.caption("Filter the technology postings and compare skills, salary, and job details.")
     cities = sorted(jobs["primary_city"].dropna().astype(str).unique())
     roles = sorted(jobs["role_category"].dropna().astype(str).unique())
-    city = st.selectbox("City", ["All"] + cities)
-    role = st.selectbox("Role", ["All"] + roles)
-    band = st.selectbox("Experience band", ["All", "0–2 years", "3–5 years", "6+ years"])
-    data = jobs.copy()
-    if city != "All":
-        data = data[data["primary_city"] == city]
-    if role != "All":
-        data = data[data["role_category"] == role]
-    experience = pd.to_numeric(data["minimumExperience"], errors="coerce")
-    if band == "0–2 years":
-        data = data[experience <= 2]
-    elif band == "3–5 years":
-        data = data[experience.between(3, 5)]
-    elif band == "6+ years":
-        data = data[experience >= 6]
-    st.write(f"{len(data):,} postings match these filters.")
+    city_column, role_column, band_column = st.columns(3)
+    city = city_column.selectbox("City", ["All"] + cities)
+    role = role_column.selectbox("Role", ["All"] + roles)
+    band = band_column.selectbox("Experience band", ["All", "0–2 years", "3–5 years", "6+ years"])
+    data = _filter_jobs(jobs, city, role, band)
     if data.empty:
-        st.info("No postings match this selection. Try a different city, role, or experience band.")
+        st.info("No postings match these filters. Try a different city, role, or experience band.")
         return
-    skill_counts = {}
-    for text in data["tagsAndSkills"].fillna(""):
-        for skill in extract_skills(text):
-            skill_counts[skill] = skill_counts.get(skill, 0) + 1
-    left, right = st.columns(2)
-    with left:
+    st.write(f"{len(data):,} postings match these filters.")
+    skill_counts = _skill_counts(data)
+    skills_tab, salary_tab, postings_tab = st.tabs(["Skills", "Salary", "Postings"])
+    with skills_tab:
         st.subheader("Top recognized skills")
-        if skill_counts:
-            st.bar_chart(pd.Series(skill_counts).sort_values(ascending=False).head(15))
+        if not skill_counts.empty:
+            st.bar_chart(skill_counts.head(15))
         else:
             st.info("No skills from the app dictionary were found in these postings.")
-    with right:
+    with salary_tab:
         st.subheader("Disclosed salary distribution (LPA)")
-        salaries = pd.to_numeric(data["salary_lpa"], errors="coerce")
-        salaries = salaries[salaries > 0]
+        salaries = _salary_values(data)
         if not salaries.empty:
             salary_bands = salaries.value_counts(bins=20).sort_index()
             salary_bands.index = salary_bands.index.astype(str)
             st.bar_chart(salary_bands)
+            median_column, mean_column = st.columns(2)
+            median_column.metric("Median disclosed salary", f"₹{salaries.median():.2f} LPA")
+            mean_column.metric("Mean disclosed salary", f"₹{salaries.mean():.2f} LPA")
         else:
             st.info("These postings have no disclosed salary values.")
-    st.subheader("Filtered postings")
-    columns = [name for name in ("title", "companyName", "role_category", "primary_city", "work_mode", "minimumExperience", "salary_lpa") if name in data]
-    st.dataframe(data[columns].head(50), use_container_width=True)
+    with postings_tab:
+        st.subheader("Filtered postings")
+        display_columns = [name for name in ("title", "companyName", "role_category", "primary_city", "work_mode", "minimumExperience", "salary_lpa") if name in data]
+        display_data = data[display_columns].head(50).copy()
+        st.dataframe(display_data.astype("string").fillna("Not available"), use_container_width=True)
 
 
 def _show_city_ranking():
     """Display FOI results, formula weights, and small-sample notes."""
     st.header("City Ranking")
-    st.write(
-        "FOI = 40% fresher ratio + 30% salary competitiveness + 20% market depth + "
-        "10% work flexibility. The components use the normalization described in the original analysis; "
-        "the weights are analyst-selected priorities."
-    )
+    st.caption("Compare the saved Fresher Opportunity Index and review each city's sample size.")
     path = PROJECT_ROOT / "outputs" / "tables" / "city_foi_scores.csv"
     if not path.exists():
         st.error("FOI results are missing. Run the analysis notebooks first.")
         return
     foi = pd.read_csv(path).sort_values("FOI_score", ascending=False)
+    foi = foi.dropna(subset=["city", "FOI_score"])
+    if foi.empty:
+        st.info("City scores are unavailable in the saved results.")
+        return
     if "total_postings" in foi:
         small_sample = pd.to_numeric(foi["total_postings"], errors="coerce") < 100
         foi["sample_note"] = ""
         foi.loc[small_sample, "sample_note"] = "Small sample: fewer than 100 tech postings"
         if small_sample.any():
             st.caption("Cities with fewer than 100 tech postings are marked because their scores use a small sample.")
-    st.dataframe(foi, use_container_width=True)
+    display_columns = [name for name in ("city", "FOI_score", "total_postings", "fresher_ratio", "city_median_lpa", "sample_note") if name in foi]
+    st.dataframe(foi[display_columns].fillna("Not available"), use_container_width=True)
     st.subheader("Highest FOI scores")
     st.bar_chart(foi.set_index("city")["FOI_score"].head(15))
+    with st.expander("How the index is calculated"):
+        st.write("FOI = 40% fresher ratio + 30% salary competitiveness + 20% market depth + 10% work flexibility. The components follow the original analysis; these weights are analyst-selected priorities.")
 
 
 def _salary_test_mae():
@@ -205,6 +241,7 @@ def _show_predictor(jobs, model_bundle):
     from scripts.salary_model import predict_salary
 
     st.header("Salary Predictor")
+    st.caption("Estimate the posted salary range from a role profile; this is not actual pay.")
     st.caption("The model estimates posted salary ranges; postings do not confirm actual pay.")
     roles = sorted(jobs["role_category"].dropna().astype(str).unique())
     cities = sorted(jobs["primary_city"].dropna().astype(str).unique())
@@ -218,10 +255,15 @@ def _show_predictor(jobs, model_bundle):
     if submitted:
         recognized_skills = extract_skills(skills_text)
         estimate = predict_salary(model_bundle, role, experience, city, recognized_skills, work_mode)
+        if not math.isfinite(float(estimate)) or estimate <= 0:
+            st.info("The model could not produce a valid salary estimate for these inputs.")
+            return
         st.metric("Estimated annual salary", f"₹{estimate:.2f} LPA")
         test_mae = _salary_test_mae()
         if test_mae is not None:
             st.caption(f"Approximate error reference: ±₹{test_mae:.2f} LPA held-out MAE. This is an average error, not an individual prediction interval.")
+        else:
+            st.info("The held-out MAE reference is unavailable in the saved model metrics.")
         if recognized_skills:
             st.write("Recognized skills:", ", ".join(recognized_skills))
         else:
@@ -232,6 +274,7 @@ def _show_predictor(jobs, model_bundle):
 def _show_matcher(jobs):
     """Load sample resumes, show recognized skills, and rank job postings."""
     st.header("Resume Matcher")
+    st.caption("Compare resume wording and recognized skills with job postings.")
     try:
         with st.spinner("Preparing resume matcher..."):
             matcher_index = get_matcher_index(jobs)
@@ -263,16 +306,23 @@ def _show_matcher(jobs):
         if matches.empty:
             st.info("No job postings were available to compare.")
             return
-        columns = [name for name in ("title", "role_category", "primary_city", "match_score") if name in matches]
+        display_matches = matches[[name for name in ("title", "role_category", "primary_city", "match_score") if name in matches]].copy()
+        if "match_score" in display_matches:
+            scores = pd.to_numeric(display_matches.pop("match_score"), errors="coerce")
+            if scores.isna().any() or not scores.between(0, 1).all():
+                st.info("The matcher could not calculate a valid score for these results.")
+                return
+            display_matches["Match score (%)"] = (scores * 100).round(1)
         st.subheader("Top matching postings")
-        st.dataframe(matches[columns], use_container_width=True)
-        st.write("Missing skills found in at least 30% of matches:", ", ".join(missing) if missing else "None identified")
-    st.caption("This matcher uses TF-IDF keyword similarity and a skill-overlap score; it does not understand meaning or assess candidate quality.")
+        st.dataframe(display_matches.astype("string").fillna("Not available"), use_container_width=True)
+        st.write("Missing skills found in at least 30% of matches:", ", ".join(missing) if missing else "No common missing skills found")
+    st.caption("This matcher uses TF-IDF keyword similarity and skill overlap; it does not understand meaning or assess candidate quality.")
 
 
 def _show_about():
     """Describe the data source, project limitations, and author."""
     st.header("About")
+    st.caption("Data source, project scope, and limitations.")
     st.write("Dataset source: [Naukri.com India Job Market 2025–26 on Kaggle](https://www.kaggle.com/datasets/shivamshrivastava21/indian-job-market-dataset-2025-2026).")
     st.write("The data is a scraped snapshot. Salary is disclosed selectively and describes posted ranges, not verified pay. Skill extraction uses a finite dictionary, the role classifier inherits the notebook's keyword rules, and TF-IDF compares words rather than meaning. FOI weights are analyst-selected, and model estimates need validation on later or external data.")
     st.write("Author: Annu Sharma — [GitHub](https://github.com/Annusharma30).")
@@ -282,11 +332,13 @@ def main():
     """Load app data and show a selected page with friendly setup errors."""
     print("[app] start", flush=True)
     st.set_page_config(page_title="India Job Market Intelligence", layout="wide")
-    st.title("India Job Market Intelligence")
     try:
         jobs = get_jobs()
     except FileNotFoundError as error:
         st.error(f"Processed job data is unavailable: {error}")
+        st.stop()
+    if jobs.empty:
+        st.error("The processed technology postings file loaded but contains no rows. Check the file before using the app.")
         st.stop()
     st.sidebar.caption("A page's first visit may take a few seconds while its data, text index, or model loads.")
     page = st.sidebar.radio("Page", ["Home", "Market Explorer", "City Ranking", "Salary Predictor", "Resume Matcher", "About"])
@@ -307,6 +359,7 @@ def main():
         _show_matcher(jobs)
     else:
         _show_about()
+    st.caption("Built by Annu Sharma | [github.com/Annusharma30](https://github.com/Annusharma30)")
 
 
 if __name__ == "__main__":
