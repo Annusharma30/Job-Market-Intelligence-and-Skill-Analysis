@@ -53,8 +53,6 @@ The matcher combines TF-IDF cosine similarity and skill Jaccard overlap with wei
 
 The app includes Home, Market Explorer, City Ranking, Salary Predictor, Resume Matcher, and About pages. It reads only the columns it needs from the tracked processed CSV. The pre-trained model is tracked and loaded only when Salary Predictor opens; if the file is missing or unreadable, that page tries a small Random Forest fallback without grid search. The TF-IDF index is built and cached only when Resume Matcher opens.
 
-The UI uses a shared indigo and teal theme, responsive cards, and interactive Plotly charts. CSS-only motion respects reduced-motion preferences; these presentation changes do not alter the data, model, or metrics.
-
 - Live app Link: <!-- https://job-market-intelligence-and-skill-analysis-4qtlgy4udka8eaoupfc.streamlit.app/
 - Dashboard screenshots: <!-- ![alt text](image-3.png) ![alt text](image-4.png)  ![alt text](image-5.png)
 - App screenshots: <!-- ![alt text](image-1.png) add app screenshots --> ![alt text](image-2.png)
